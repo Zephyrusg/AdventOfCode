@@ -368,3 +368,6 @@ FodyWeavers.xsd
 # Template files
 Template.cs
 
+#Cookie
+**/Cookie.txt
+/AdventOfCode/Cookie.txt

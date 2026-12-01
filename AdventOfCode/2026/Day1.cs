@@ -56,7 +56,6 @@ namespace AdventOfCode
             return answer;
 
 
-            return answer;
         }
 
     }

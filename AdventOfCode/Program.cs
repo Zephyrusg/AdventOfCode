@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Diagnostics;
 using System.Reflection;
 
@@ -30,8 +30,26 @@ namespace AdventOfCode // Note: actual namespace depends on the project name.
             return output;
         }
 
-        static void Main(string[] args)
+        static async Task CheckAnswerAsync(int year, int day, int part, object answer)
         {
+            try
+            {
+                string[] answers = { "", "" };
+                answers[part - 1] = Convert.ToString(answer, System.Globalization.CultureInfo.InvariantCulture) ?? "";
+                await new AocClient().CheckAnswersAsync(year, day, answers, part);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or HttpRequestException or TaskCanceledException or InvalidOperationException)
+            { AocClient.Write(ex.Message, ConsoleColor.Yellow); }
+        }
+
+        static async Task Main(string[] args)
+        {
+
+            Console.WriteLine("1. Run puzzle (default)");
+            Console.WriteLine("2. Download puzzle input");
+            Console.Write("Select action [1]: ");
+            string action = Check(Console.ReadLine()) ?? "1";
+            if (action != "1" && action != "2") { Console.WriteLine("Invalid action."); return; }
 
             DateTime now = DateTime.Now;
             int Day = now.Day;
@@ -46,21 +64,35 @@ namespace AdventOfCode // Note: actual namespace depends on the project name.
             Console.WriteLine("Choosen Year: " + Puzzleyear);
             Console.WriteLine("Choosen Day: " + PuzzleDay);
 
+            if (!int.TryParse(Puzzleyear, out int selectedYear) || !int.TryParse(PuzzleDay, out int selectedDay) || selectedYear < 2015 || selectedDay < 1 || selectedDay > 25)
+            { Console.WriteLine("Invalid year or day."); return; }
+            if (action == "2")
+            {
+                try { await new AocClient().DownloadInputAsync(selectedYear, selectedDay); }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or HttpRequestException or TaskCanceledException or InvalidOperationException)
+                { AocClient.Write(ex.Message, ConsoleColor.Yellow); }
+                return;
+            }
+
             string PuzzleClass = "AdventOfCode.Y" + Puzzleyear + "D" + PuzzleDay;
 
             Stopwatch stopWatch = new Stopwatch();
             stopWatch.Start();
-            Console.WriteLine("Answer: " + Caller(PuzzleClass, "Part1"));
+            object answer1 = Caller(PuzzleClass, "Part1");
+            Console.WriteLine("Answer: " + answer1);
             stopWatch.Stop();
             
             TimeSpan ts = stopWatch.Elapsed;
             Console.WriteLine("Completion Time: " + ts);
+            await CheckAnswerAsync(selectedYear, selectedDay, 1, answer1);
             stopWatch.Reset();
             stopWatch.Start();
-            Console.WriteLine("Answer: " + Caller(PuzzleClass, "Part2"));
+            object answer2 = Caller(PuzzleClass, "Part2");
+            Console.WriteLine("Answer: " + answer2);
             stopWatch.Stop();
             ts = stopWatch.Elapsed;
             Console.WriteLine("Completion Time: " + ts);
+            await CheckAnswerAsync(selectedYear, selectedDay, 2, answer2);
         }
     }
 }

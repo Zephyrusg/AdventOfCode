@@ -7,6 +7,7 @@ using System.Text.RegularExpressions;
 namespace AdventOfCode;
 
 internal enum SubmissionStatus { Correct, Incorrect, TooLow, TooHigh, Cooldown, AlreadySolved, WrongLevel, Unauthorized, Unknown }
+internal enum AnswerCheckStatus { Unsolved, AlreadySolved, NewlySolved }
 internal record SubmissionResult(SubmissionStatus Status, string Message, TimeSpan? Cooldown = null);
 internal class AnswerEntry
 {
@@ -91,16 +92,25 @@ internal sealed class AocClient
     public async Task DownloadInputAsync(int year, int day)
     {
         string path = Path.Combine(root, year.ToString(), "Input", $"inputDay{day}.txt");
-        if (File.Exists(path)) { Write("Input already exists; no download was made.", ConsoleColor.Yellow); return; }
         using var client = CreateHttpClient();
         using var response = await client.GetAsync($"{year}/day/{day}/input");
         string body = await response.Content.ReadAsStringAsync();
         Validate(response, body);
         if (response.Content.Headers.ContentType?.MediaType != "text/plain" || string.IsNullOrWhiteSpace(body))
             throw new InvalidOperationException("The server did not return valid puzzle input.");
-        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-        using var file = new FileStream(path, FileMode.CreateNew, FileAccess.Write);
-        await file.WriteAsync(Encoding.UTF8.GetBytes(body));
+        string directory = Path.GetDirectoryName(path)!;
+        Directory.CreateDirectory(directory);
+        string temporaryPath = Path.Combine(directory, Path.GetRandomFileName());
+        try
+        {
+            using (var file = new FileStream(temporaryPath, FileMode.CreateNew, FileAccess.Write))
+                await file.WriteAsync(Encoding.UTF8.GetBytes(body));
+            File.Move(temporaryPath, path, true);
+        }
+        finally
+        {
+            if (File.Exists(temporaryPath)) File.Delete(temporaryPath);
+        }
         Write($"Input saved to {path}", ConsoleColor.Green);
     }
 
@@ -149,14 +159,14 @@ internal sealed class AocClient
         return result;
     }
 
-    public async Task CheckAnswersAsync(int year, int day, string[] answers, int? selectedPart = null)
+    public async Task<AnswerCheckStatus> CheckAnswersAsync(int year, int day, string[] answers, int? selectedPart = null)
     {
         var solved = cache.Answers
             .Where(a => a.Year == year && a.Day == day && a.Part >= 1 && a.Part <= 2 && a.Accepted != null)
             .ToDictionary(a => a.Part, a => a.Accepted!);
         var cachedParts = solved.Keys.ToHashSet();
         CheckLocal(year, day, answers, selectedPart);
-        if (selectedPart.HasValue ? solved.ContainsKey(selectedPart.Value) : solved.Count == 2) return;
+        if (selectedPart.HasValue ? solved.ContainsKey(selectedPart.Value) : solved.Count == 2) return AnswerCheckStatus.AlreadySolved;
 
         using var client = CreateHttpClient();
         foreach (var answer in await GetAnswers(client, year, day)) solved[answer.Key] = answer.Value;
@@ -170,11 +180,11 @@ internal sealed class AocClient
             }
             Write($"Part {part}: Not yet solved.", ConsoleColor.Cyan);
             if (part == 2 && !solved.ContainsKey(1)) { Write("Part 1 must be accepted before submitting Part 2.", ConsoleColor.Yellow); break; }
-            if (!cacheReadable) return;
+            if (!cacheReadable) return AnswerCheckStatus.Unsolved;
             if (entry.Rejected.Contains(answers[part - 1])) { Write("This answer was previously rejected; submission blocked.", ConsoleColor.Yellow); continue; }
             if (entry.Accepted != null) { Write("This part is already accepted in the local cache; submission blocked.", ConsoleColor.Yellow); continue; }
-            if (cache.CooldownUntilUtc == DateTimeOffset.MaxValue) { Write("A previous request has an unknown outcome or wait duration. Verify the puzzle status and repair the cooldown in Answers.json before submitting again.", ConsoleColor.Yellow); return; }
-            if (cache.CooldownUntilUtc > DateTimeOffset.UtcNow) { Write($"Submissions blocked until {cache.CooldownUntilUtc:u} (UTC).", ConsoleColor.Yellow); return; }
+            if (cache.CooldownUntilUtc == DateTimeOffset.MaxValue) { Write("A previous request has an unknown outcome or wait duration. Verify the puzzle status and repair the cooldown in Answers.json before submitting again.", ConsoleColor.Yellow); return AnswerCheckStatus.Unsolved; }
+            if (cache.CooldownUntilUtc > DateTimeOffset.UtcNow) { Write($"Submissions blocked until {cache.CooldownUntilUtc:u} (UTC).", ConsoleColor.Yellow); return AnswerCheckStatus.Unsolved; }
             if (string.IsNullOrWhiteSpace(answers[part - 1])) continue;
             if (!Confirm($"Submit Part {part} answer ({answers[part - 1]})? [y/N]: ")) continue;
             // Persist an indefinite guard before sending: an interrupted/ambiguous request must not be retried accidentally.
@@ -194,9 +204,18 @@ internal sealed class AocClient
                 result.Status is SubmissionStatus.Cooldown or SubmissionStatus.Unknown ? DateTimeOffset.MaxValue : null;
             Save();
             Write(result.Message, result.Status == SubmissionStatus.Correct ? ConsoleColor.Green : result.Status is SubmissionStatus.Incorrect or SubmissionStatus.TooLow or SubmissionStatus.TooHigh ? ConsoleColor.Red : ConsoleColor.Yellow);
-            if (result.Status == SubmissionStatus.Correct && part == 1) solved = await GetAnswers(client, year, day);
-            else if (result.Status is not SubmissionStatus.Correct) return;
+            if (result.Status == SubmissionStatus.Correct)
+            {
+                solved[part] = answers[part - 1];
+                if (selectedPart == part) return AnswerCheckStatus.NewlySolved;
+                if (part == 1) solved = await GetAnswers(client, year, day);
+            }
+            else if (result.Status == SubmissionStatus.AlreadySolved)
+                solved = await GetAnswers(client, year, day);
+            else return AnswerCheckStatus.Unsolved;
         }
+        return (selectedPart.HasValue ? solved.ContainsKey(selectedPart.Value) : solved.Count == 2)
+            ? AnswerCheckStatus.AlreadySolved : AnswerCheckStatus.Unsolved;
     }
 
     internal static string PlainText(string html) => WebUtility.HtmlDecode(Regex.Replace(Regex.Replace(html, @"</p>|<br\s*/?>", "\n", RegexOptions.IgnoreCase), "<[^>]+>", "")).Trim();

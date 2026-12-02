@@ -30,16 +30,16 @@ namespace AdventOfCode // Note: actual namespace depends on the project name.
             return output;
         }
 
-        static async Task CheckAnswerAsync(int year, int day, int part, object answer)
+        static async Task<AnswerCheckStatus> CheckAnswerAsync(int year, int day, int part, object answer)
         {
             try
             {
                 string[] answers = { "", "" };
                 answers[part - 1] = Convert.ToString(answer, System.Globalization.CultureInfo.InvariantCulture) ?? "";
-                await new AocClient().CheckAnswersAsync(year, day, answers, part);
+                return await new AocClient().CheckAnswersAsync(year, day, answers, part);
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or HttpRequestException or TaskCanceledException or InvalidOperationException)
-            { AocClient.Write(ex.Message, ConsoleColor.Yellow); }
+            { AocClient.Write(ex.Message, ConsoleColor.Yellow); return AnswerCheckStatus.Unsolved; }
         }
 
         static async Task Main(string[] args)
@@ -84,7 +84,17 @@ namespace AdventOfCode // Note: actual namespace depends on the project name.
             
             TimeSpan ts = stopWatch.Elapsed;
             Console.WriteLine("Completion Time: " + ts);
-            await CheckAnswerAsync(selectedYear, selectedDay, 1, answer1);
+            var part1Status = await CheckAnswerAsync(selectedYear, selectedDay, 1, answer1);
+            if (part1Status == AnswerCheckStatus.Unsolved)
+            {
+                AocClient.Write("Part 2 will not run until Part 1 is solved.", ConsoleColor.Yellow);
+                return;
+            }
+            if (part1Status == AnswerCheckStatus.NewlySolved)
+            {
+                AocClient.Write("Part 1 is complete. Finish implementing Part 2, then run the program again.", ConsoleColor.Green);
+                return;
+            }
             stopWatch.Reset();
             stopWatch.Start();
             object answer2 = Caller(PuzzleClass, "Part2");

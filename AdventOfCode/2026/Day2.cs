@@ -26,8 +26,7 @@ namespace AdventOfCode
             {
 
                 char waypoint = waypoints[i];
-                var distance = GetDistance(current, waypoint);
-                totalDistance += distance;
+                totalDistance += GetDistance(current, waypoint);
                 current = waypoint;
             }
 

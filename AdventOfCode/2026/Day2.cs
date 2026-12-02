@@ -41,8 +41,7 @@ namespace AdventOfCode
             var WaypointCounts = waypoints.GroupBy(c => c).ToDictionary(g => g.Key, g => g.Count());
             while (WaypointCounts.Count > 0)
             {
-                int times = WaypointCounts[current];
-                totalDistance += times * GetDistance(current, current);
+                totalDistance += WaypointCounts[current] * GetDistance(current, current);
                 WaypointCounts.Remove(current);
                 if (WaypointCounts.Count == 0)
                     break;

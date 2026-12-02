@@ -98,6 +98,8 @@ internal sealed class AocClient
         Validate(response, body);
         if (response.Content.Headers.ContentType?.MediaType != "text/plain" || string.IsNullOrWhiteSpace(body))
             throw new InvalidOperationException("The server did not return valid puzzle input.");
+        // AoC ends every input with a newline; drop just that one so files match the hand-saved inputs.
+        if (body.EndsWith('\n')) body = body.EndsWith("\r\n") ? body[..^2] : body[..^1];
         string directory = Path.GetDirectoryName(path)!;
         Directory.CreateDirectory(directory);
         string temporaryPath = Path.Combine(directory, Path.GetRandomFileName());

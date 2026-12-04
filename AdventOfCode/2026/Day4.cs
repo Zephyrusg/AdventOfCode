@@ -44,10 +44,6 @@ namespace AdventOfCode
         public int Part1() 
         {
 
-
-
-
-
             return Lines.Sum(barcode => GetMinimumInstructions(barcode));
         }
 
@@ -55,10 +51,7 @@ namespace AdventOfCode
         {
 
             string barcode = string.Concat(Lines);
-
-
             return GetMinimumInstructions(barcode);
-            ;
         }
 
     }

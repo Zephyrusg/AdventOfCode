@@ -91,33 +91,55 @@ namespace AdventOfCode
 
         static bool RepairGrid(char[,] grid)
         {
-            bool changed;
+            int width = grid.GetLength(0);
+            int height = grid.GetLength(1);
 
-            do
+            Queue<(int X, int Y)> queue = new();
+
+            // Add all damaged traces to the queue
+            for (int y = 0; y < height; y++)
             {
-                changed = false;
-
-                for (int y = 0; y < grid.GetLength(1); y++)
+                for (int x = 0; x < width; x++)
                 {
-                    for (int x = 0; x < grid.GetLength(0); x++)
-                    {
-                        if (grid[x, y] != '.')
-                            continue;
-
-                        var possibleTraces = FindPossibleTraces(grid, x, y);
-
-                        if (possibleTraces.Count == 0)
-                            return false;
-
-                        if (possibleTraces.Count == 1)
-                        {
-                            grid[x, y] = possibleTraces[0];
-                            changed = true;
-                        }
-                    }
+                    if (grid[x, y] == '.')
+                        queue.Enqueue((x, y));
                 }
+            }
 
-            } while (changed);
+            while (queue.Count > 0)
+            {
+                var current = queue.Dequeue();
+
+                int x = current.X;
+                int y = current.Y;
+
+                if (grid[x, y] != '.')
+                    continue;
+
+                var possibleTraces = FindPossibleTraces(grid, x, y);
+
+                if (possibleTraces.Count == 0)
+                    return false;
+
+                if (possibleTraces.Count != 1)
+                    continue;
+
+                grid[x, y] = possibleTraces[0];
+
+                // Recheck neighbouring damaged traces
+                foreach (var direction in Directions.Values)
+                {
+                    int nx = x + direction.X;
+                    int ny = y + direction.Y;
+
+                    if (nx < 0 || nx >= width ||
+                        ny < 0 || ny >= height)
+                        continue;
+
+                    if (grid[nx, ny] == '.')
+                        queue.Enqueue((nx, ny));
+                }
+            }
 
             return true;
         }

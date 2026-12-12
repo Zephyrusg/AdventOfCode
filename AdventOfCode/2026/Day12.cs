@@ -77,8 +77,7 @@ namespace AdventOfCode
             }
         }
 
-        private int BFS(Room room, (int X, int Y) start,
-    (int X, int Y) end)
+        private int BFS(Room room, (int X, int Y) start,(int X, int Y) end)
         {
             int size = room.Mundane.Length;
 
@@ -90,11 +89,11 @@ namespace AdventOfCode
 
             (int X, int Y)[] directions =
             {
-        (0, -1),
-        (0, 1),
-        (-1, 0),
-        (1, 0)
-    };
+                (0, -1),
+                (0, 1),
+                (-1, 0),
+                (1, 0)
+            };
 
             while (queue.Count > 0)
             {
